@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id                Int                 @id @default(autoincrement())
+  email             String              @unique
+  password_hash     String
+  full_name         String
+  student_id        String              @unique
+  created_at        DateTime            @default(now())
+  assignments       Assignment[]
+  feedback          Feedback[]
+  collaborations    Collaboration[]
+  learning_profile  LearningProfile?
+  tutoring_sessions TutoringSession[]
+}
+
+model Assignment {
+  id               Int                @id @default(autoincrement())
+  student_id       Int
+  filename         String
+  original_text    String?             @db.Text
+  topic            String?
+  academic_level   String?
+  word_count       Int?
+  uploaded_at      DateTime            @default(now())
+  student          Student             @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  analysis         AnalysisResult?
+  analytics        Analytics?
+  collaborations   Collaboration[]
+  integrity_ledger IntegrityLedger[]
+  knowledge_nodes  KnowledgeNode[]
+  feedbacks        Feedback[]          // ✅ Added reverse relation for clarity
+  tutoringSessions TutoringSession[]   // ✅ reverse relation for optional assignment_id in TutoringSession
+}
+
+model AnalysisResult {
+  id                       Int        @id @default(autoincrement())
+  assignment_id            Int        @unique
+  suggested_sources        Json?
+  plagiarism_score         Float?
+  flagged_sections         Json?
+  research_suggestions     String?
+  citation_recommendations String?
+  confidence_score         Float?
+  analyzed_at              DateTime   @default(now())
+  assignment               Assignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+}
+
+model Analytics {
+  id              Int        @id @default(autoincrement())
+  assignment_id   Int        @unique
+  processing_time Float?
+  api_calls       Int?
+  user_feedback   Float?
+  ai_accuracy     Float?
+  predicted_score Float?
+  assignment      Assignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+}
+
+model Feedback {
+  id            Int        @id @default(autoincrement())
+  student_id    Int
+  assignment_id Int
+  rating        Int        @default(0)
+  comment       String?
+  created_at    DateTime   @default(now())
+  student       Student    @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  assignment    Assignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+}
+
+model LearningProfile {
+  id           Int      @id @default(autoincrement())
+  student_id   Int      @unique
+  preferences  Json?
+  last_updated DateTime @default(now())
+  student      Student  @relation(fields: [student_id], references: [id], onDelete: Cascade)
+}
+
+model TutoringSession {
+  id            Int         @id @default(autoincrement())
+  student_id    Int
+  assignment_id Int?
+  content       String?     @db.Text
+  created_at    DateTime    @default(now())
+  student       Student     @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  assignment    Assignment? @relation(fields: [assignment_id], references: [id])
+}
+
+model Collaboration {
+  id            Int        @id @default(autoincrement())
+  assignment_id Int
+  student_id    Int
+  last_edit     DateTime   @default(now())
+  content       String?    @db.Text
+  crdt_state    Json?
+  assignment    Assignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  student       Student    @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([assignment_id, student_id]) // ✅ prevents duplicate collaborations for the same student & assignment
+}
+
+model IntegrityLedger {
+  id            Int        @id @default(autoincrement())
+  assignment_id Int
+  hash          String     @unique
+  timestamp     DateTime   @default(now())
+  previous_hash String?
+  assignment    Assignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+}
+
+model KnowledgeNode {
+  id            Int        @id @default(autoincrement())
+  assignment_id Int
+  node_type     String
+  content       String
+  embedding     Unsupported("vector(1536)")?
+  assignment    Assignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+}
+
+model AcademicSource {
+  id               Int      @id @default(autoincrement())
+  title            String
+  authors          String
+  publication_year Int?
+  abstract         String?
+  full_text        String?
+  source_type      String
+  embedding        Unsupported("vector(1536)")?
+}

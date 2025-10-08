@@ -1,0 +1,44 @@
+{
+  "name": "Assignment Analysis",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "assignment" },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [240, 300]
+    },
+    {
+      "parameters": { "path": "{{ $json.filePath }}", "binaryPropertyName": "file" },
+      "name": "Read File",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "position": [460, 300]
+    },
+    {
+      "parameters": { "jsCode": "return { text: Buffer.from($json.file.data, 'hex').toString() }" },
+      "name": "Decrypt Text",
+      "type": "n8n-nodes-base.code",
+      "position": [680, 300]
+    },
+    {
+      "parameters": { "model": "gpt-4o-mini", "prompt": "Analyze: {{ $json.text }}. Extract topic, themes, level. Suggest sources." },
+      "name": "AI Analysis",
+      "type": "n8n-nodes-base.openAi",
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO analysis_results (assignment_id, suggested_sources) VALUES ($1, $2)"
+      },
+      "name": "Store in PG",
+      "type": "n8n-nodes-base.postgres",
+      "position": [1120, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [{ "node": "Read File" }] },
+    "Read File": { "main": [{ "node": "Decrypt Text" }] },
+    "Decrypt Text": { "main": [{ "node": "AI Analysis" }] },
+    "AI Analysis": { "main": [{ "node": "Store in PG" }] }
+  }
+}
